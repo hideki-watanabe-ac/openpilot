@@ -1,6 +1,10 @@
 import os
 import csv
 import json
+import math
+
+SPD = 30 #[km/h] vehicle speed
+
 def load_csv(file_path):
     with open(file_path, mode='r', encoding='utf-8') as file:
         reader = csv.DictReader(file)
@@ -24,33 +28,43 @@ def generate_mapbox_output(points, start_index=0):
         }]
     }
 
-    for i in range(start_index, len(points) - 1):
+    coordinates =[]
+
+    for i in range(start_index, len(points) ):
         current = points[i]
-        next_point = points[i + 1]
+        coordinates.append([current[0],current[1]])
 
-        step = {
-            "bannerInstructions": [{
-                "primary": {
-                    "type": "turn",
-                    "modifier": current[3],  # modifier
-                    "text": f"Turn {current[3]}"
-                },
-                "distanceAlongGeometry": calculate_distance(current, next_point)
-            }],
-            "speedLimitSign": "vienna",
-            "duration_typical": 0,  # placeholder
-            "duration": 0,  # placeholder
-            "distance": calculate_distance(current, next_point),
-            "geometry": {
-                "coordinates": [
-                    [current[0], current[1]],
-                    [next_point[0], next_point[1]]
-                ]
+        if current[3] != "st":
+            distance = calculate_distance(coordinates)
+            spd = SPD
+            duration = distance / (spd * 1000 / 3600)
+            type_ = current[2]
+            modifier = current[3]
+            if type_ == "arrive":
+                text = f"Your destination is one the {modifier}"
+            else:
+                text = f"Turn {type}"
+            step = {
+                "bannerInstructions": [{
+                    "primary": {
+                        "type": type_,
+                        "modifier": modifier,  # modifier
+                        "text": text
+                    },
+                    "distanceAlongGeometry": distance
+                }],
+                "speedLimitSign": "vienna",
+                "duration_typical": duration,  # placeholder
+                "duration": duration,  # placeholder
+                "distance": distance,
+                "geometry": { "coordinates": coordinates}
             }
-        }
+            routes["routes"][0]["legs"][0]["steps"].append(step)
+            coordinates = [[current[0],current[1]]]
+    return json.dumps(routes, ensure_ascii=False, indent=2)
 
-        routes["routes"][0]["legs"][0]["steps"].append(step)
-
+#        next_point = points[i + 1]
+'''
     # Add the last step for arrival
     arrival_step = {
         "bannerInstructions": [{
@@ -74,11 +88,23 @@ def generate_mapbox_output(points, start_index=0):
     }
 
     routes["routes"][0]["legs"][0]["steps"].append(arrival_step)
+'''
 
-    return json.dumps(routes, ensure_ascii=False, indent=2)
-def calculate_distance(point1, point2):
-    # Placeholder for distance calculation; in a real implementation, use haversine or another method
-    return 0  # Replace with actual distance calculation logic
+EARTH_RAD = 6378137
+def cal_distance(lon1, lat1, lon2, lat2):
+   return EARTH_RAD * math.acos( math.sin(math.radians(lat1))*math.sin(math.radians(lat2)) + \
+          math.cos(math.radians(lat1))*math.cos(math.radians(lat2))*math.cos(math.radians(lon2-lon1)))
+
+# reference: https://qiita.com/Yuzu2yan/items/0f312954feeb3c83c70e
+#    return json.dumps(routes, ensure_ascii=False, indent=2)
+def calculate_distance(coordinates):
+    distance = 0
+    for i in range(len(coordinates)-1 ):
+        distance += cal_distance(coordinates[i][0],coordinates[i][1],coordinates[i+1][0],coordinates[i+1][1])
+
+    return distance  # Replace with actual distance calculation logic
+
+
 if __name__ == "__main__":
     if os.getenv('LOADCSVMAP') == 'TRUE':
         csv_file_path = 'path_to_your_file.csv'  # CSVファイルのパスを指定してください
