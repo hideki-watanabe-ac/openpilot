@@ -2,8 +2,8 @@ import os
 import csv
 import json
 import math
-
 SPD = 30 #[km/h] vehicle speed
+CSVFILE = 'selfdrive/navd/route.csv'
 
 def load_csv(file_path):
     with open(file_path, mode='r', encoding='utf-8') as file:
@@ -61,7 +61,8 @@ def generate_mapbox_output(points, start_index=0):
             }
             routes["routes"][0]["legs"][0]["steps"].append(step)
             coordinates = [[current[0],current[1]]]
-    return json.dumps(routes, ensure_ascii=False, indent=2)
+#    return json.dumps(routes, ensure_ascii=False, indent=2)
+    return routes
 
 #        next_point = points[i + 1]
 '''
@@ -104,12 +105,40 @@ def calculate_distance(coordinates):
 
     return distance  # Replace with actual distance calculation logic
 
+import numpy as np
+from openpilot.selfdrive.navd.nearestLink import nearestLink
+
+def genMapboxJson(pos):
+    points = load_csv(CSVFILE)
+    mat = np.zeros([len(points),2])
+    for idx in range(len(points)):
+        mat[idx,:]=np.array([points[idx][0],points[idx][1]])
+
+    p0 = np.array([[pos['lon'], pos['lat']]])
+    [p,idx]=nearestLink(mat,p0)
+    # 自車位置以降の出力を生成
+    points = points[(idx+1):]
+    point0 = (float(p[0]),float(p[1]),'st','st')
+    points.insert(0,point0)
+    output = generate_mapbox_output(points)
+    return output
 
 if __name__ == "__main__":
     if os.getenv('LOADCSVMAP') == 'TRUE':
-        csv_file_path = 'path_to_your_file.csv'  # CSVファイルのパスを指定してください
+        csv_file_path = CSVFILE  # CSVファイルのパスを指定してください
         points = load_csv(csv_file_path)
+        mat = np.zeros([len(points),2])
+        for idx in range(len(points)):
+            mat[idx,:]=np.array([points[idx][0],points[idx][1]])
 
+        print("自車位置以降のリストに変更")
+        p0 = mat[3,:]+0.00001
+        [p,idx]=nearestLink(mat,p0)
         # 自車位置以降の出力を生成
+        print("idx=%d",idx)
+        points = points[(idx+1):]
+        point0 = (p[0],p[1],'st','st')
+        points.insert(0,point0)
         output = generate_mapbox_output(points)
-        print(output)
+        print(json.dumps(output, ensure_ascii=False, indent=2))
+
