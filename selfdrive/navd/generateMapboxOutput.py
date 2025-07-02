@@ -43,7 +43,7 @@ def generate_mapbox_output(points, start_index=0):
             if type_ == "arrive":
                 text = f"Your destination is one the {modifier}"
             else:
-                text = f"Turn {type}"
+                text = f"Turn {type_}"
             step = {
                 "bannerInstructions": [{
                     "primary": {
@@ -110,6 +110,8 @@ from openpilot.selfdrive.navd.nearestLink import nearestLink
 
 def genMapboxJson(pos):
     points = load_csv(CSVFILE)
+    print("points:")
+    print(points)
     mat = np.zeros([len(points),2])
     for idx in range(len(points)):
         mat[idx,:]=np.array([points[idx][0],points[idx][1]])
@@ -127,18 +129,24 @@ if __name__ == "__main__":
     if os.getenv('LOADCSVMAP') == 'TRUE':
         csv_file_path = CSVFILE  # CSVファイルのパスを指定してください
         points = load_csv(csv_file_path)
-        mat = np.zeros([len(points),2])
-        for idx in range(len(points)):
-            mat[idx,:]=np.array([points[idx][0],points[idx][1]])
+#        mat = np.zeros([len(points),2])
+#        for idx in range(len(points)):
+#            mat[idx,:]=np.array([points[idx][0],points[idx][1]])
+#        pos = {'lon': mat[3,0], 'lat': mat[3,1]}
+        pos = {'lon': points[0][0], 'lat': points[0][1]}
+        print("自車位置")
+        print(pos)
+        output = genMapboxJson(pos)
 
-        print("自車位置以降のリストに変更")
-        p0 = mat[3,:]+0.00001
-        [p,idx]=nearestLink(mat,p0)
+#        print(mat)
+#        print("自車位置以降のリストに変更")
+#        p0 = mat[3,:]+0.00001
+#        [p,idx]=nearestLink(mat,p0)
         # 自車位置以降の出力を生成
-        print("idx=%d",idx)
-        points = points[(idx+1):]
-        point0 = (p[0],p[1],'st','st')
-        points.insert(0,point0)
-        output = generate_mapbox_output(points)
+#        print("idx=%d",idx)
+#        points = points[(idx+1):]
+#        point0 = (p[0],p[1],'st','st')
+#        points.insert(0,point0)
+#        output = generate_mapbox_output(points)
         print(json.dumps(output, ensure_ascii=False, indent=2))
 
