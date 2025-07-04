@@ -4,7 +4,7 @@ on:
  push:
   branches:
 #   - master
-   - br_v0.96-0
+   - br_v0.9.6-0
    - br_v0.9.6
    - br_v0.9.7
    - br_v0.9.8
