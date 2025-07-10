@@ -47,8 +47,8 @@ if __name__ == "__main__":
     dest = {
       "latitude": 35.2303444,
       "longitude": 138.8902247,
-#      "place_name": "Test course No.3" ,
-#      "place_details": "1200, Mishuku, Susono , Shizuoka"
+  #    "place_name": "Test course No.3" ,
+  #    "place_details": "1200, Mishuku, Susono , Shizuoka"
     }
 
     params.put("NavDestination", json.dumps(dest))
