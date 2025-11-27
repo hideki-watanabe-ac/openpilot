@@ -66,7 +66,7 @@ jobs:
 
    - name: Push LFS objects
      run: |
-      git lfs push --all https://${{ secrets.TARGET_REPO_TOKEN }}@github.com/apc24/openpilot.git ${GITHUB_REF#refs/heads/}
+      git lfs push --all https://apc24:${{ secrets.TARGET_REPO_TOKEN }}@github.com/apc24/openpilot.git ${GITHUB_REF#refs/heads/}
 
    - name: Commit and push changes
      run: |
