@@ -7,9 +7,12 @@ on:
    - br_v0.9.6-0
    - br_v0.9.6
    - br_v0.9.6manual
+   - br_v0.9.6_scratch
+   - br_v0.9.6_finetune
    - br_v0.9.7
    - br_v0.9.8
    - test
+   - 9-integrating-e2emodel-with-openpilot
 # workflow_dispatch:
 
 jobs:
@@ -18,21 +21,52 @@ jobs:
   steps:
    - name: Check out the source repository
      uses: actions/checkout@v2
+
    - name: Setup Git
      run: |
       git config --global user.email "apc24pilot@gmail.com"
       git config --global user.name "APC2-4Gr"
-   - name: clone openpilot
+
+   - name: Force Git LFS to use HTTPS
+     run: |
+      git config --global url."https://github.com/".insteadOf git@github.com:
+      git config --global url."https://".insteadOf ssh://
+      
+   - name: Setup Git LFS
+     run: |
+      sudo apt-get update
+      sudo apt-get install git-lfs
+      git lfs install
+      
+   - name: Pull LFS objects from source repo
+     run: |
+      git lfs pull
+
+   - name: Clone and sync openpilot
      run: |
       cd ..
       git clone -b ${GITHUB_REF#refs/heads/} https://${{ secrets.TARGET_REPO_TOKEN }}@github.com/apc24/openpilot.git
-      ls
       rsync -av --exclude='.git/' --exclude='.github' --exclude='.gitmodules' --exclude='.lfsconfig' --delete APC_openpilot/ openpilot/
-      cd openpilot
+
+   - name: Fix LFS URL
+     run: |
+      cd ../openpilot
+      git config lfs.url https://github.com/apc24/openpilot.git/info/lfs
+  
+   - name: Set Git credentials for LFS
+     run: |
+      git config --global credential.helper store
+      echo "https://${{ secrets.TARGET_REPO_TOKEN }}:x-oauth-basic@github.com" > ~/.git-credentials
+
+   - name: Commit and push changes
+     run: |
+      cd ../openpilot
       git add .
-      if ! git diff --cached --quiet; then  # 変更がある場合のみ
-        git commit -m 'modify'
-        git push
+      if ! git diff --cached --quiet; then
+        git commit -m "sync from APC_openpilot"
+        git remote set-url origin https://${{ secrets.TARGET_REPO_TOKEN }}:x-oauth-basic@github.com/apc24/openpilot.git
+        git push origin ${GITHUB_REF#refs/heads/}
       else
-        echo "No changes to commit."
+       echo "No changes to commit."
       fi
+      
