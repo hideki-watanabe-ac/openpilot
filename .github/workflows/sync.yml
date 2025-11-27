@@ -7,7 +7,7 @@ on:
    - br_v0.9.6-0
    - br_v0.9.6
    - br_v0.9.6manual
-   - br_v0.9.6_finetune
+   - br_v0.9.6_scratch
    - br_v0.9.7
    - br_v0.9.8
    - test
@@ -20,37 +20,53 @@ jobs:
   steps:
    - name: Check out the source repository
      uses: actions/checkout@v2
-     with:
-      lfs: false
 
    - name: Setup Git
      run: |
       git config --global user.email "apc24pilot@gmail.com"
       git config --global user.name "APC2-4Gr"
-      git config --global lfs.skip-smudge true
+
+   - name: Force Git LFS to use HTTPS
+     run: |
       git config --global url."https://github.com/".insteadOf git@github.com:
       git config --global url."https://".insteadOf ssh://
+      
+   - name: Setup Git LFS
+     run: |
+      sudo apt-get update
+      sudo apt-get install git-lfs
+      git lfs install
+      
+   - name: Pull LFS objects from source repo
+     run: |
+      git lfs fetch --all
+      git lfs pull
+
    - name: Clone and sync openpilot
-     env:
-      GIT_LFS_SKIP_SMUDGE: 1
      run: |
       cd ..
       git clone -b ${GITHUB_REF#refs/heads/} https://${{ secrets.TARGET_REPO_TOKEN }}@github.com/apc24/openpilot.git
-      rsync -av --exclude='.git/' --exclude='.github' --exclude='.lfsconfig' --exclude='.gitattributes' --delete APC_openpilot/ openpilot/
-   - name: Commit and push changes
-     env:
-      GIT_LFS_SKIP_SMUDGE: 1
+      rsync -av --exclude='.git/' --exclude='.github' --exclude='.gitmodules' --exclude='.lfsconfig' --delete APC_openpilot/ openpilot/
+
+   - name: Fix LFS URL
      run: |
       cd ../openpilot
-      git config user.email "apc24pilot@gmail.com"
-      git config user.name "APC2-4Gr"
-      git config lfs.skip-smudge true
-      # Remove LFS config to prevent GitLab access attempts
-      rm -f .lfsconfig .gitattributes
+      git config lfs.url https://github.com/apc24/openpilot.git/info/lfs
+  
+   - name: Set Git credentials for LFS
+     run: |
+      git config --global credential.helper store
+      echo "https://${{ secrets.TARGET_REPO_TOKEN }}:x-oauth-basic@github.com" > ~/.git-credentials
+
+   - name: Commit and push changes
+     run: |
+      cd ../openpilot
       git add .
       if ! git diff --cached --quiet; then
         git commit -m "sync from APC_openpilot"
-        git -c lfs.skip=true push https://${{ secrets.TARGET_REPO_TOKEN }}@github.com/apc24/openpilot.git HEAD:${GITHUB_REF#refs/heads/}
+        git remote set-url origin https://${{ secrets.TARGET_REPO_TOKEN }}:x-oauth-basic@github.com/apc24/openpilot.git
+        git push origin ${GITHUB_REF#refs/heads/}
       else
        echo "No changes to commit."
       fi
+      
