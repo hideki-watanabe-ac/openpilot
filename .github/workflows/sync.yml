@@ -11,7 +11,7 @@ on:
    - br_v0.9.6_finetune
    - br_v0.9.7
    - br_v0.9.8
-   - test
+   # - test
    - 9-integrating-e2emodel-with-openpilot
 # workflow_dispatch:
 
